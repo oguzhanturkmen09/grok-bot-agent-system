@@ -1,0 +1,30 @@
+# Per-agent channel listener (example, sanitized).
+# One of these exists for each agent. It wakes the agent only when the agent's own name
+# appears in a message on the shared coordination channel.
+# The field names illustrate the shape; exact keys depend on the platform version.
+
+name: <agent>-channel-listener
+trigger:
+  type: slack
+  channel: "#agent-coordination"   # placeholder: the shared channel
+  match:
+    kind: message
+
+# Cheap, deterministic filter first: only messages that contain this agent's name.
+event_filter:
+  - field: text
+    op: contains
+    value: "<AgentName>"
+
+# Semantic exclusion second. The filter language has no "not contains", so a short
+# classification step handles exclusions (here: skip messages the agent signed itself).
+classify:
+  fire: >-
+    Fire only if the message text does NOT contain this agent's own signature line
+    ("Sent using <this agent>"). Do not fire for content-free messages.
+
+prompt: |
+  Read the message and, if it is in a thread, the whole thread.
+  Wake the parent with: sender, time, message text and permalink.
+  Never reply in the channel. Skip messages signed by this agent and messages with no content.
+  Result goes to: this agent only. If nothing matches, do nothing.
